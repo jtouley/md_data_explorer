@@ -2139,42 +2139,6 @@ class MultiTableHandler:
             logger.error(f"Traceback: {traceback.format_exc()}")
             return 0.0
 
-    def _find_anchor_table(self) -> str:
-        """
-        Find anchor table (most central in join graph).
-
-        DEPRECATED: Use _find_anchor_by_centrality() instead.
-
-        Strategy:
-        - Table with most relationships (parent or child)
-        - Prefer tables with "patient" or "subject" in name
-
-        Returns:
-            Anchor table name
-        """
-        logger.warning("_find_anchor_table() is deprecated, use _find_anchor_by_centrality() instead")
-
-        # Count relationships for each table
-        table_counts: dict[str, int] = {}
-
-        for rel in self.relationships:
-            table_counts[rel.parent_table] = table_counts.get(rel.parent_table, 0) + 1
-            table_counts[rel.child_table] = table_counts.get(rel.child_table, 0) + 1
-
-        # Prefer tables with "patient" or "subject" in name
-        patient_tables = [t for t in self.tables.keys() if "patient" in t.lower() or "subject" in t.lower()]
-
-        if patient_tables:
-            # Pick patient table with most relationships
-            return max(patient_tables, key=lambda t: table_counts.get(t, 0))
-
-        # Fallback: table with most relationships
-        if table_counts:
-            return max(table_counts.keys(), key=lambda k: table_counts[k])
-
-        # Last resort: first table
-        return list(self.tables.keys())[0]
-
     def _find_anchor_by_centrality(self) -> str:
         """
         Find anchor table using graph centrality with hard exclusions and tie-breakers.
@@ -2328,21 +2292,6 @@ class MultiTableHandler:
         logger.info(f"Selected anchor table '{winner}' (tie-breaker: alphabetical, grain={candidates[winner].grain})")
 
         return winner
-
-    def get_relationship_summary(self) -> str:
-        """Generate human-readable summary of detected relationships."""
-        lines = ["=== Detected Table Relationships ==="]
-
-        if not self.relationships:
-            lines.append("No relationships detected")
-            return "\n".join(lines)
-
-        for rel in self.relationships:
-            lines.append(f"  {rel}")
-
-        lines.append(f"\nTotal: {len(self.relationships)} relationships")
-
-        return "\n".join(lines)
 
     def close(self) -> None:
         """Close the DuckDB and cached Ibis connections. Safe to call more than once."""

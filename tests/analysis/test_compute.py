@@ -31,8 +31,37 @@ UNTESTABLE_ANOVA = (
     "values must differ within at least one group. Try groups with more data."
 )
 
-# All fixtures moved to conftest.py - use shared fixtures
-# sample_numeric_df, sample_categorical_df, sample_mixed_df
+
+@pytest.fixture
+def make_score_by_category():
+    """Factory: a comparison frame of one numeric or text outcome, ``score``, by ``category``."""
+
+    def _make(score: list, category: list) -> pl.DataFrame:
+        return pl.DataFrame({"score": score, "category": category})
+
+    return _make
+
+
+@pytest.fixture
+def make_viral_load_comparison():
+    """Factory: four patients, Viral Load (text) by Treatment A/B, and a COMPARE_GROUPS context on them.
+
+    ``first_load`` is patient one's recorded value; the others are 120 (A), 200 and 150 (B).
+    """
+
+    def _make(first_load: str) -> tuple[pl.DataFrame, AnalysisContext]:
+        df = pl.DataFrame({"Treatment": ["A", "A", "B", "B"], "Viral Load": [first_load, "120", "200", "150"]})
+        context = AnalysisContext()
+        context.inferred_intent = AnalysisIntent.COMPARE_GROUPS
+        context.primary_variable = "Viral Load"
+        context.grouping_variable = "Treatment"
+        return df, context
+
+    return _make
+
+
+# Shared fixtures are in conftest.py
+# sample_numeric_df, sample_mixed_df
 # sample_context_describe, sample_context_compare, sample_context_predictor
 # sample_context_survival, sample_context_relationship, sample_context_count
 
@@ -350,14 +379,10 @@ class TestComputeComparisonAnalysis:
         assert result["type"] == "comparison"
         assert "error" in result
 
-    def test_comparison_analysis_with_string_numeric_outcome(self):
+    def test_comparison_analysis_with_string_numeric_outcome(self, make_viral_load_comparison):
         """String numbers are read as numbers and their means compared."""
         # Arrange
-        df = pl.DataFrame({"Treatment": ["A", "A", "B", "B"], "Viral Load": ["20", "120", "200", "150"]})
-        context = AnalysisContext()
-        context.inferred_intent = AnalysisIntent.COMPARE_GROUPS
-        context.primary_variable = "Viral Load"
-        context.grouping_variable = "Treatment"
+        df, context = make_viral_load_comparison("20")
 
         # Act
         result = compute_comparison_analysis(df, context)
@@ -368,14 +393,10 @@ class TestComputeComparisonAnalysis:
         assert result["group_means"]["B"] == pytest.approx(175)
 
     @pytest.mark.parametrize("limit", ["<20", "> 500"], ids=["below", "above"])
-    def test_comparisonAnalysis_valueRecordedAsLimit_refusesNotSubstitutes(self, limit):
+    def test_comparisonAnalysis_valueRecordedAsLimit_refusesNotSubstitutes(self, limit, make_viral_load_comparison):
         """A value recorded as a limit is not its limit: main read "<20" as 20 (DQ review H4)."""
         # Arrange
-        df = pl.DataFrame({"Treatment": ["A", "A", "B", "B"], "Viral Load": [limit, "120", "200", "150"]})
-        context = AnalysisContext()
-        context.inferred_intent = AnalysisIntent.COMPARE_GROUPS
-        context.primary_variable = "Viral Load"
-        context.grouping_variable = "Treatment"
+        df, context = make_viral_load_comparison(limit)
 
         # Act
         result = compute_comparison_analysis(df, context)
@@ -1059,10 +1080,10 @@ class TestComputeMissingAndDegenerateInputs:
         ids=["both_constant", "one_constant", "small_constant_group"],
     )
     def test_compute_comparison_constantGroupWelch_refusesWithoutPValue(
-        self, a_values, b_values, constant, sample_context_compare
+        self, a_values, b_values, constant, sample_context_compare, make_score_by_category
     ):
         # Arrange
-        df = pl.DataFrame({"score": a_values + b_values, "category": ["A"] * len(a_values) + ["B"] * len(b_values)})
+        df = make_score_by_category(a_values + b_values, ["A"] * len(a_values) + ["B"] * len(b_values))
 
         # Act
         result = compute_comparison_analysis(df, sample_context_compare)
@@ -1111,10 +1132,10 @@ class TestComputeDegenerateGroupsReview:
         ids=["float_noise", "large_magnitude_noise"],
     )
     def test_compute_comparison_floatNoiseConstantWelch_refusesWithoutPValue(
-        self, a_values, b_values, sample_context_compare
+        self, a_values, b_values, sample_context_compare, make_score_by_category
     ):
         # Arrange
-        df = pl.DataFrame({"score": a_values + b_values, "category": ["A"] * 10 + ["B"] * 10})
+        df = make_score_by_category(a_values + b_values, ["A"] * 10 + ["B"] * 10)
 
         # Act
         result = compute_comparison_analysis(df, sample_context_compare)
@@ -1123,10 +1144,10 @@ class TestComputeDegenerateGroupsReview:
         assert result["error"] == UNTESTABLE_T_TEST
         assert "p_value" not in result
 
-    def test_compute_comparison_smallRealSpreadWelch_isNotRefused(self, sample_context_compare):
+    def test_compute_comparison_smallRealSpreadWelch_isNotRefused(self, sample_context_compare, make_score_by_category):
         # Arrange: spread of 0.01 on values near 5 is real variation, not float noise (11 patients
         # at each value, so the value x group cells are not small)
-        df = pl.DataFrame({"score": [5.0, 5.01] * 11 + [6.0, 6.01] * 11, "category": ["A"] * 22 + ["B"] * 22})
+        df = make_score_by_category([5.0, 5.01] * 11 + [6.0, 6.01] * 11, ["A"] * 22 + ["B"] * 22)
 
         # Act
         result = compute_comparison_analysis(df, sample_context_compare)
@@ -1144,9 +1165,11 @@ class TestComputeDegenerateGroupsReview:
         ],
         ids=["all_constant", "one_per_group", "one_small_group"],
     )
-    def test_compute_comparison_degenerateAnova_refusesWithoutPValue(self, values, groups, sample_context_compare):
+    def test_compute_comparison_degenerateAnova_refusesWithoutPValue(
+        self, values, groups, sample_context_compare, make_score_by_category
+    ):
         # Arrange
-        df = pl.DataFrame({"score": values, "category": groups})
+        df = make_score_by_category(values, groups)
 
         # Act
         result = compute_comparison_analysis(df, sample_context_compare)
@@ -1202,12 +1225,12 @@ class TestComputeNonFiniteEffectEstimates:
         ids=["zero_event_reference", "zero_non_event_group", "zero_event_group"],
     )
     def test_compute_comparison_fisherZeroCell_reportsNoneNotInf(
-        self, dead_a, alive_a, dead_b, alive_b, expected_or, sample_context_compare
+        self, dead_a, alive_a, dead_b, alive_b, expected_or, sample_context_compare, make_score_by_category
     ):
         # Arrange: every non-empty cell has at least 11 patients (a 0 is not a small cell), and
         # an expected count is below 5, so Fisher's test is run and shown
         outcome = ["dead"] * dead_a + ["alive"] * alive_a + ["dead"] * dead_b + ["alive"] * alive_b
-        df = pl.DataFrame({"score": outcome, "category": ["A"] * (dead_a + alive_a) + ["B"] * (dead_b + alive_b)})
+        df = make_score_by_category(outcome, ["A"] * (dead_a + alive_a) + ["B"] * (dead_b + alive_b))
 
         # Act
         result = compute_comparison_analysis(df, sample_context_compare)
@@ -1243,10 +1266,12 @@ class TestComputeNonFiniteEffectEstimates:
 
 
 @pytest.mark.parametrize("token", ["inf", "-inf", "Infinity"], ids=["inf", "neg_inf", "infinity_word"])
-def test_compute_comparison_infTextInNumericOutcome_excludedAsMissing(token, sample_context_compare):
+def test_compute_comparison_infTextInNumericOutcome_excludedAsMissing(
+    token, sample_context_compare, make_score_by_category
+):
     # Arrange: 20 numbers stored as text plus one "inf"
     values = [str(v) for v in range(100, 120)] + [token]
-    df = pl.DataFrame({"score": values, "category": ["A", "B"] * 10 + ["A"]})
+    df = make_score_by_category(values, ["A", "B"] * 10 + ["A"])
 
     # Act
     result = compute_comparison_analysis(df, sample_context_compare)
@@ -1324,11 +1349,11 @@ def test_compute_analysis_belowSampleFloor_errorNamesTheFloorConstant(
     ids=["anova_one_patient_group", "anova_one_patient_each", "t_test_one_patient_group", "t_test_one_patient_each"],
 )
 def test_compute_comparison_onePatientGroup_errorNamesNoGroupAndNoCount(
-    values, groups, expected, sample_context_compare
+    values, groups, expected, sample_context_compare, make_score_by_category
 ):
     # Arrange: a group below the floor of 2 has exactly one patient; the error reaches the user
     # as an issue, outside the presenter, so naming the group would state that count
-    df = pl.DataFrame({"score": values, "category": groups})
+    df = make_score_by_category(values, groups)
 
     # Act
     error = compute_comparison_analysis(df, sample_context_compare)["error"]

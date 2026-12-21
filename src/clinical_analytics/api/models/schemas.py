@@ -202,18 +202,6 @@ class Message(BaseModel):
     confidence: float | None = Field(None, ge=0.0, le=1.0, description="Confidence score (for assistant messages)")
 
 
-class ConversationHistory(BaseModel):
-    """Full conversation history for a session."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    session_id: str = Field(..., description="Session identifier")
-    dataset_id: str = Field(..., description="Dataset associated with session")
-    messages: list[Message] = Field(..., description="Ordered list of messages")
-    created_at: datetime = Field(..., description="Session creation timestamp")
-    updated_at: datetime = Field(..., description="Last update timestamp")
-
-
 # ============================================================================
 # Dataset Management Schemas
 # ============================================================================
@@ -249,52 +237,6 @@ class DatasetListResponse(BaseModel):
 # ============================================================================
 
 
-class UploadMetadata(BaseModel):
-    """Metadata for dataset upload."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    filename: str = Field(..., description="Original filename")
-    file_size: int = Field(..., ge=0, description="File size in bytes")
-    file_format: Literal["csv", "xlsx", "sav"] = Field(..., description="Detected file format")
-    dataset_name: str | None = Field(None, description="User-provided dataset name")
-    cohort_name: str | None = Field(None, description="User-provided cohort name")
-
-
-class UploadResponse(BaseModel):
-    """Response after successful dataset upload."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    upload_id: str = Field(..., description="Unique upload identifier")
-    dataset_id: str = Field(..., description="Created dataset identifier")
-    status: Literal["uploaded", "processing", "ready", "failed"] = Field(..., description="Upload processing status")
-    preview_url: str | None = Field(None, description="URL to preview uploaded data")
-
-
-class VariableMapping(BaseModel):
-    """Variable type mapping for uploaded dataset."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    column_name: str = Field(..., description="Column name in dataset")
-    detected_type: Literal["categorical", "numeric", "datetime", "unknown"] = Field(
-        ..., description="Auto-detected variable type"
-    )
-    user_override: Literal["categorical", "numeric", "datetime", "exclude"] | None = Field(
-        None, description="User-specified type override"
-    )
-
-
-class VariableMappingRequest(BaseModel):
-    """Request to update variable mappings for a dataset."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    dataset_id: str = Field(..., description="Dataset identifier")
-    mappings: list[VariableMapping] = Field(..., description="List of variable mappings")
-
-
 # ============================================================================
 # Server-Sent Events (SSE) Schemas
 # ============================================================================
@@ -322,14 +264,3 @@ class SSEEvent(BaseModel):
 # ============================================================================
 # Error Response Schema
 # ============================================================================
-
-
-class ErrorResponse(BaseModel):
-    """Standard error response format."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    error: str = Field(..., description="Error type or code")
-    message: str = Field(..., description="Human-readable error message")
-    details: dict[str, Any] | None = Field(None, description="Additional error context")
-    timestamp: datetime = Field(default_factory=datetime.utcnow, description="Error timestamp (UTC)")

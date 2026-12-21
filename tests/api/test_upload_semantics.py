@@ -138,16 +138,15 @@ def test_uploadDataset_uniqueRecordOnly_asksFromContractQuestion(
     assert "You can confirm that each line is one patient." in body["facts"][0]
 
 
-def test_governedSqlCatalog_contractSemantics_idIsTheFilesKey(test_client: TestClient) -> None:
+def test_governedSqlCatalog_contractSemantics_idIsTheFilesKey(test_client: TestClient, data_home_storage: Any) -> None:
     # Arrange
     from clinical_analytics.contracts.service import read_saved_contract
     from clinical_analytics.contracts.store import contract_path
     from clinical_analytics.core.data_home import uploads_dir
     from clinical_analytics.sql.catalog import SqlCatalog
-    from clinical_analytics.ui.storage.user_datasets import UserDatasetStorage
 
     body = _post_zip(test_client, "iop_sql")
-    metadata = UserDatasetStorage().get_upload_metadata(body["upload_id"]) or {}
+    metadata = data_home_storage.get_upload_metadata(body["upload_id"]) or {}
     contract = read_saved_contract(contract_path(uploads_dir().parent, body["upload_id"], metadata["dataset_version"]))
 
     # Act
@@ -191,16 +190,17 @@ def test_uploadDataset_floatScoreWithIntegerCode_readyCodeStoredMissing(test_cli
     assert "999 in fiq_total means not recorded (not done)." in body["facts"]
 
 
-def test_semanticsEndpoint_versionWithoutSemantics_sameReadOnlyPass(test_client: TestClient) -> None:
+def test_semanticsEndpoint_versionWithoutSemantics_sameReadOnlyPass(
+    test_client: TestClient, data_home_storage: Any
+) -> None:
     # Arrange: strip the semantics from the stored contract, as for a version stored before ADR017
     import yaml
 
     from clinical_analytics.contracts.store import contract_path
     from clinical_analytics.core.data_home import uploads_dir
-    from clinical_analytics.ui.storage.user_datasets import UserDatasetStorage
 
     body = _post_zip(test_client, "iop_legacy")
-    version = (UserDatasetStorage().get_upload_metadata(body["upload_id"]) or {})["dataset_version"]
+    version = (data_home_storage.get_upload_metadata(body["upload_id"]) or {})["dataset_version"]
     path = contract_path(uploads_dir().parent, body["upload_id"], version)
     document = yaml.safe_load(path.read_text())
     document["customProperties"] = [p for p in document["customProperties"] if p["property"] != "semantics"]
@@ -261,7 +261,7 @@ def test_upload_codebookCodedIntegerItem_typedCategoricalNationalQuestionDecline
     # Arrange: a synthetic wellbeing survey with its SAS-style codebook
     from clinical_analytics.api import dependencies
     from clinical_analytics.core.query_service import QueryService
-    from tests.contracts.test_semantics_codebooks import CODEBOOK, _survey
+    from tests.contracts.codebooks import CODEBOOK, _survey
 
     body = _post_zip_of(test_client, "wellbeing", _survey(), CODEBOOK)
 

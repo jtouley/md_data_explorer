@@ -81,6 +81,29 @@ repos:
         pass_filenames: true
         always_run: false
 
+      # Sprawl ratchet (scripts/check_sprawl.py, `make check-sprawl`): a module under tests/ importing a
+      # test_*.py module, or a fixture name defined in a second file, fails unless .sprawl-baseline.json
+      # lists it; so does a change to [tool.check_sprawl], [tool.vulture] or .jscpd.json until
+      # `make check-sprawl-accept-new` records it. AST only, about 2 s. Dead code and dead fixtures need
+      # vulture and pytest, so they run in CI only (`make check-sprawl-ci`).
+      - id: sprawl
+        name: No new test-to-test imports or duplicate fixtures (check_sprawl.py)
+        entry: uv run python scripts/check_sprawl.py
+        language: system
+        files: ^(tests/.*\.py|\.sprawl-baseline\.json|scripts/check_sprawl\.py|pyproject\.toml|\.jscpd\.json)$
+        pass_filenames: false
+
+      # Copy-paste detector: fails on a clone of 5+ lines / 40+ tokens that .jscpd-baseline.json does not list
+      # (.jscpd.json sets the paths). CI runs the same check (`make check-clones`); after removing clones,
+      # `make check-clones-update` shrinks the baseline.
+      - id: jscpd
+        name: No new copy-pasted code (jscpd)
+        entry: jscpd --baseline .jscpd-baseline.json --fail-on-new-clones --new-only
+        language: node
+        additional_dependencies: [jscpd@5.4.4]
+        types: [python]
+        pass_filenames: false
+
       # Tracked-data guard (same check as `make check-data` in CI): blocks data files and
       # local-only artifacts (overlays, settings, session DBs, .env, store backups) even when
       # staged with `git add -f`. Reads the index, so it sees what is about to be committed.

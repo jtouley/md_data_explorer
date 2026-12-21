@@ -6,7 +6,6 @@ This module provides utilities for profiling clinical datasets including
 missing data analysis, distribution summaries, and data quality metrics.
 """
 
-from pathlib import Path
 from typing import Any
 
 import pandas as pd
@@ -253,32 +252,3 @@ class DataProfiler:
         html += "</body></html>"
 
         return html
-
-
-def profile_dataset(dataset, save_path: str | Path | None = None) -> dict[str, Any]:
-    """
-    Profile a clinical dataset and optionally save report.
-
-    Args:
-        dataset: ClinicalDataset instance
-        save_path: Optional path to save HTML report
-
-    Returns:
-        Profile dictionary
-    """
-    # Load data if not already loaded
-    if dataset._data is None:
-        dataset.load()
-
-    # Create profiler
-    profiler = DataProfiler(dataset._data)
-    profile = profiler.generate_profile()
-
-    # Save HTML report if requested
-    if save_path:
-        save_path = Path(save_path)
-        with open(save_path, "w") as f:
-            f.write(profiler.to_html())
-        print(f"Profile saved to {save_path}")
-
-    return profile

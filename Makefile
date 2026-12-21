@@ -1,4 +1,4 @@
-.PHONY: help done-check mutation-changed check-eval-tokens check-complexity check-eval-token-replay pr-size accept accept-fellow accept-sql-arms accept-load smoke-installed fetch-embedding-model check-data check-spdx check-lock-platforms audit-held-back golden mutation mutation-module mutation-results install install-dev install-pre-commit test test-serial test-unit test-unit-serial test-integration test-integration-serial test-cov test-cov-serial test-cov-term test-cov-term-serial test-cov-check test-cov-diff coverage-baseline coverage-report lint format type-check check check-serial clean run run-api validate ensure-venv diff test-analysis test-analysis-serial test-core test-core-serial test-contracts test-datasets test-datasets-serial test-e2e test-e2e-serial electron-npm-ready test-electron-e2e test-electron-e2e-native test-electron-quality test-loader test-loader-serial test-storage test-storage-serial test-ui test-ui-serial test-fast-serial test-performance test-performance-serial git-log-first git-log-rest git-log-export git-log-latest git-log-recent checkpoint-create checkpoint-resume sync-cursor-skills sync-cursor-skills-force cursor-packaged-skills benchmark-cursor-skills
+.PHONY: help check-sprawl check-sprawl-ci check-sprawl-update check-sprawl-accept-new check-clones check-clones-update done-check mutation-changed check-eval-tokens check-complexity check-eval-token-replay pr-size accept accept-fellow accept-sql-arms accept-load smoke-installed fetch-embedding-model check-data check-spdx check-lock-platforms audit-held-back golden mutation mutation-module mutation-results install install-dev install-pre-commit test test-serial test-unit test-unit-serial test-integration test-integration-serial test-cov test-cov-serial test-cov-term test-cov-term-serial test-cov-check test-cov-diff coverage-baseline coverage-report lint format type-check check check-serial clean run run-api validate ensure-venv diff test-analysis test-analysis-serial test-core test-core-serial test-contracts test-datasets test-datasets-serial test-e2e test-e2e-serial electron-npm-ready test-electron-e2e test-electron-e2e-native test-electron-quality test-loader test-loader-serial test-storage test-storage-serial test-ui test-ui-serial test-fast-serial test-performance test-performance-serial git-log-first git-log-rest git-log-export git-log-latest git-log-recent checkpoint-create checkpoint-resume sync-cursor-skills sync-cursor-skills-force cursor-packaged-skills benchmark-cursor-skills
 
 # Default target
 .DEFAULT_GOAL := help
@@ -512,7 +512,32 @@ pr-size: ensure-venv ## Added non-test lines against origin/main: warn above 150
 done-check: ensure-venv ## Definition of done: check-fast, test-fast, mutation-changed, pr-size; prints a summary for the PR body [MUTATION_BASE=...]
 	@$(PYTHON_RUN) scripts/done_check.py --make "$(MAKE)" --base $(MUTATION_BASE)
 
-check-fast: ## Run fast code quality checks (lint, format-check, tracked-data guard, SPDX headers, lock platforms, eval tokens, complexity) - no tests
+# Sprawl ratchet (scripts/check_sprawl.py, [tool.check_sprawl]): existing findings are listed in
+# .sprawl-baseline.json; a new one fails, and so does a fixed one still listed (run check-sprawl-update).
+# The baseline also holds a digest of [tool.check_sprawl], [tool.vulture] and .jscpd.json: changing them
+# fails until check-sprawl-accept-new records it. Only check-sprawl-accept-new ever adds debt.
+check-sprawl: ensure-venv ## Fail on new test-to-test imports or duplicate fixture names (AST only, about 2 s)
+	@$(PYTHON_RUN) scripts/check_sprawl.py
+
+check-sprawl-ci: ensure-venv ## check-sprawl plus dead code (vulture) and dead fixtures (pytest --dead-fixtures), about 15 s
+	@$(PYTHON_RUN) scripts/check_sprawl.py --ci
+
+check-sprawl-update: ensure-venv ## Drop fixed findings from .sprawl-baseline.json (never adds one)
+	@$(PYTHON_RUN) scripts/check_sprawl.py --update
+
+check-sprawl-accept-new: ensure-venv ## Add new findings to .sprawl-baseline.json and record the settings digest (prints NEW DEBT ACCEPTED per key)
+	@$(PYTHON_RUN) scripts/check_sprawl.py --accept-new
+
+# Clones are a ratchet too: .jscpd-baseline.json holds the fingerprints of the clones that exist; a new one fails.
+# jscpd only fails on new clones; scripts/check_jscpd_baseline.py fails on a fixed clone still listed, so it only shrinks.
+check-clones: ensure-venv ## Fail on copy-pasted code not in .jscpd-baseline.json, or a fixed clone still in it (jscpd, .jscpd.json; needs Node)
+	npx -y jscpd@5.4.4 --baseline .jscpd-baseline.json --fail-on-new-clones --new-only
+	@$(PYTHON_RUN) scripts/check_jscpd_baseline.py
+
+check-clones-update: ## Rewrite .jscpd-baseline.json from the current tree (after removing clones)
+	npx -y jscpd@5.4.4 --baseline .jscpd-baseline.json --update-baseline
+
+check-fast: ## Run fast code quality checks (lint, format-check, tracked-data guard, SPDX headers, lock platforms, eval tokens, sprawl, complexity) - no tests
 	@echo "$(GREEN)Running fast code quality checks...$(NC)"
 	@$(MAKE) lint || exit 1
 	@$(MAKE) format-check || exit 1
@@ -520,6 +545,7 @@ check-fast: ## Run fast code quality checks (lint, format-check, tracked-data gu
 	@$(MAKE) check-spdx || exit 1
 	@$(MAKE) check-lock-platforms || exit 1
 	@$(MAKE) check-eval-tokens || exit 1
+	@$(MAKE) check-sprawl || exit 1
 	@$(MAKE) check-complexity || exit 1
 	@echo "$(GREEN)✅ All fast checks passed!$(NC)"
 

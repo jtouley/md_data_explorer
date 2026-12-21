@@ -124,7 +124,7 @@ def empty_staging_table(): ...
 > **Reference: [102-dry-principles.mdc](.cursor/rules/102-dry-principles.mdc)**
 
 - **Use shared fixtures from `conftest.py`** - Avoid repetitive imports and setup
-- **Create module-level fixtures** - For common test data (e.g., `sample_cohort`, `sample_context`, `mock_session_state`)
+- **Create module-level fixtures** - For common test data (e.g., `sample_cohort`, `sample_context_describe`, `mock_session_state`)
 - **Never duplicate imports** - If you see the same import pattern in multiple test files, extract to `conftest.py`
 - **Mock external dependencies** - Use `unittest.mock.patch` for Streamlit, file I/O, etc.
 - **Handle missing dependencies gracefully** - Tests should fail with clear error messages if dependencies are missing

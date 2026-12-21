@@ -361,3 +361,6 @@ src/clinical_analytics/resources/demo/*
 !tests/fixtures/synthetic/separation.csv
 !tests/fixtures/synthetic/sparse_cells.csv
 !tests/fixtures/synthetic/unequal_groups.csv
+
+# jscpd report output (make check-clones)
+.jscpd-report/

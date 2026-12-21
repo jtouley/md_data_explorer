@@ -40,6 +40,10 @@
 - ❌ **FORBIDDEN** to run `uv run pytest` directly
 - ❌ **FORBIDDEN** to commit without running `make check-fast`
 - ✅ **MUST** pass `make done-check` before a PR is handed over for review
+- ✅ **MUST** keep the sprawl ratchet green (`make check-sprawl`, `make check-sprawl-ci`): no module under
+  `tests/` imports a `test_*.py` module, no fixture name is defined twice. After fixing a finding run
+  `make check-sprawl-update` (it only drops keys). `make check-sprawl-accept-new` adds debt or records a
+  settings change and prints `NEW DEBT ACCEPTED` per key; justify each one in the PR
 
 ### Rule 4: Test Isolation Is MANDATORY
 - ✅ **MUST** use AAA pattern (Arrange-Act-Assert) with clear separation
@@ -514,7 +518,7 @@ def sample_cohort():  # Already exists in conftest.py!
 
 **Factory Pattern Standards**:
 - **Factory fixtures** for variations: `make_semantic_layer`, `make_cohort_with_categorical`
-- **Direct fixtures** for standard cases: `sample_cohort`, `sample_patients_df`
+- **Direct fixtures** for standard cases: `sample_cohort`, `sample_upload_df`
 - **Generic factories** for extensibility: `_create_synthetic_excel_file(data, config)`
 
 **Extensibility Patterns**:
@@ -599,7 +603,7 @@ def synthetic_statin_excel_file(tmp_path_factory):
 **CRITICAL**: Always check `conftest.py` first!
 
 1. Open `tests/conftest.py`
-2. Search for similar fixtures (e.g., `sample_cohort`, `sample_patients_df`, `mock_semantic_layer`)
+2. Search for similar fixtures (e.g., `sample_cohort`, `make_cohort_with_categorical`, `mock_semantic_layer`)
 3. If fixture exists, use it
 4. If fixture almost matches, use factory pattern or parametrization
 5. Only create new fixture if truly unique
@@ -1070,11 +1074,6 @@ See `tests/conftest.py` for complete list. Key fixtures:
 #### Project Structure
 
 - `project_root` (session): Project root directory
-- `test_data_dir` (session): Test data directory
-
-#### Dataset Fixtures
-
-- `temp_config_file`: Temporary config file for testing
 
 #### Factory Fixtures (MUST USE THESE - Added 2025-01 Refactoring)
 
@@ -1104,20 +1103,14 @@ See `tests/conftest.py` for complete list. Key fixtures:
   - **Rule**: ❌ NEVER create patients/medications/bridge tables inline
 
 **Analysis Context Fixtures:**
-- `sample_context`: Direct AnalysisContext (DESCRIBE intent, confidence=0.9)
-- `low_confidence_context`: AnalysisContext with confidence=0.4
-- `high_confidence_context`: AnalysisContext with confidence=0.9
 - `sample_context_describe`, `sample_context_compare`, `sample_context_predictor`: Intent-specific contexts
 
 #### DataFrame Fixtures
 
-- `sample_patients_df`: Sample patients DataFrame
-- `sample_admissions_df`: Sample admissions DataFrame
 - `sample_upload_df`: Sample upload DataFrame
 - `sample_upload_metadata`: Sample upload metadata
 - `sample_cohort`: Standard cohort (integer IDs, binary outcomes)
-- `mock_cohort`: Pandas cohort for Streamlit UI tests
-- `sample_numeric_df`, `sample_categorical_df`, `sample_mixed_df`: Compute test fixtures
+- `sample_numeric_df`, `sample_mixed_df`: Compute test fixtures
 
 #### Large Data Fixtures (for performance testing)
 
@@ -1143,16 +1136,13 @@ See `tests/conftest.py` for complete list. Key fixtures:
 4. **`mock_semantic_layer`** - ✅ REQUIRED for mocked semantic layer (no data loading)
 
 **Direct Fixtures (Use for standard cases):**
-- **Use `sample_patients_df`** for basic DataFrame tests (3 patients)
 - **Use `sample_cohort`** for standard cohort tests (5 patients, binary outcome)
 - **Use `sample_upload_df`** for testing lazy frame operations
 - **Use `large_*` fixtures** for performance/streaming tests (1M records)
 - **Use `synthetic_*_excel_file`** for Excel parsing tests
 
 **Analysis Context Fixtures:**
-- **Use `sample_context`** for default DESCRIBE analysis
-- **Use `low_confidence_context`** for testing clarifying questions
-- **Use `high_confidence_context`** for testing auto-execution
+- **Use `sample_context_describe`, `sample_context_compare`, ...** for intent-specific analysis contexts
 
 **🚨 RULE OF THUMB:**
 - If you need variations → Use **factory fixtures**

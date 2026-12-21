@@ -74,7 +74,7 @@ def open_connection_count(db_path: Path | str) -> int:
 def open_store_connection(
     db_path: Path | str, read_only: bool = False, timeout_s: float | None = None
 ) -> duckdb.DuckDBPyConnection:
-    """Open a registered connection; close it with close_store_connection (or use store_connection)."""
+    """Open a registered connection; close it with close_store_connection."""
     key = _store_key(db_path)
     with _store_lock(timeout_s):
         # A new file gets the pinned storage format, so an older DuckDB line can still open it.
@@ -105,15 +105,6 @@ def close_store_connection(db_path: Path | str, conn: duckdb.DuckDBPyConnection)
                 _open_store_connections[key] = remaining
             else:
                 _open_store_connections.pop(key, None)
-
-
-@contextmanager
-def store_connection(db_path: Path | str, read_only: bool = False) -> Iterator[duckdb.DuckDBPyConnection]:
-    conn = open_store_connection(db_path, read_only=read_only)
-    try:
-        yield conn
-    finally:
-        close_store_connection(db_path, conn)
 
 
 @contextmanager

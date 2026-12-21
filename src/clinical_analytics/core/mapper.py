@@ -34,29 +34,6 @@ class ColumnMapper:
         self.outcomes = config.get("outcomes", {})
         self.analysis_config = config.get("analysis", {})
 
-    @classmethod
-    def from_yaml(cls, dataset_name: str, config_path: Path | None = None) -> "ColumnMapper":
-        """
-        Create mapper from YAML config file.
-
-        Args:
-            dataset_name: Name of dataset in config
-            config_path: Path to datasets.yaml
-
-        Returns:
-            ColumnMapper instance
-        """
-        if config_path is None:
-            config_path = config_file("datasets.yaml")
-
-        with open(config_path) as f:
-            all_configs = yaml.safe_load(f)
-
-        if dataset_name not in all_configs:
-            raise KeyError(f"Dataset '{dataset_name}' not found in config")
-
-        return cls(all_configs[dataset_name])
-
     def apply_outcome_transformations(self, df: pl.DataFrame) -> pl.DataFrame:
         """
         Apply outcome transformations based on config.

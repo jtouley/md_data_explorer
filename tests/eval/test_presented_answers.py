@@ -39,11 +39,11 @@ from tests.eval.dq_probes import (
     predictor_frame,
     visits_died_frame,
 )
+from tests.eval.negation_grading import outcome as negation_outcome
 from tests.eval.negation_probes import PROBES as SCOPE_PROBES
+from tests.eval.over_holding_grading import outcome as over_holding_outcome
 from tests.eval.over_holding_probes import ANSWERED, HELD, HELD_SINCE_NARROWING
 from tests.eval.reviewer_probes import PROBES
-from tests.eval.test_negation_probes import outcome as negation_outcome
-from tests.eval.test_over_holding_probes import outcome as over_holding_outcome
 
 
 def _held(result: dict[str, Any]) -> str:

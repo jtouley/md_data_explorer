@@ -93,38 +93,3 @@ class AnalysisContext:
             return True  # Just needs data (can optionally filter by grouping_variable)
 
         return False
-
-    def get_missing_info(self) -> list[str]:
-        """Return list of missing information needed to complete analysis."""
-        missing: list[str] = []
-
-        if self.inferred_intent == AnalysisIntent.COMPARE_GROUPS:
-            if not self.primary_variable:
-                missing.append("what you want to measure or compare")
-            if not self.grouping_variable:
-                missing.append("which groups to compare")
-
-        elif self.inferred_intent == AnalysisIntent.FIND_PREDICTORS:
-            if not self.primary_variable:
-                missing.append("what outcome you want to predict")
-            if not self.predictor_variables:
-                missing.append("which variables might predict the outcome")
-
-        elif self.inferred_intent == AnalysisIntent.EXAMINE_SURVIVAL:
-            if not self.time_variable:
-                missing.append("how you measure time")
-            if not self.event_variable:
-                missing.append("what event you're tracking")
-
-        elif self.inferred_intent == AnalysisIntent.EXPLORE_RELATIONSHIPS:
-            # Check if we have enough variables (either as predictors or primary+grouping)
-            has_predictors = len(self.predictor_variables) >= 2
-            has_primary_grouping = self.primary_variable is not None and self.grouping_variable is not None
-            if not has_predictors and not has_primary_grouping:
-                missing.append("at least 2 variables to examine relationships")
-
-        elif self.inferred_intent == AnalysisIntent.COUNT:
-            # COUNT doesn't require any additional info
-            pass
-
-        return missing

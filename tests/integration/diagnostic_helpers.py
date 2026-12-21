@@ -51,41 +51,6 @@ def dump_storage_state(storage: Any, upload_id: str) -> dict[str, Any]:
     return state
 
 
-def dump_duckdb_state(conn: Any) -> dict[str, Any]:
-    """Dump DuckDB connection state for diagnostics.
-
-    Args:
-        conn: DuckDB connection (via SemanticLayer.con.con)
-
-    Returns:
-        Dictionary with DuckDB state information
-    """
-    state: dict[str, Any] = {}
-
-    try:
-        # Get list of tables
-        tables_result = conn.execute("SHOW TABLES").fetchall()
-        state["tables"] = [row[0] if isinstance(row, list | tuple) else str(row) for row in tables_result]
-
-        # Get schema for each table
-        schemas = {}
-        for table_name in state["tables"]:
-            try:
-                schema_result = conn.execute(f"DESCRIBE {table_name}").fetchall()
-                schemas[table_name] = [
-                    {"column": row[0], "type": row[1]} if isinstance(row, list | tuple) else str(row)
-                    for row in schema_result
-                ]
-            except Exception as e:
-                schemas[table_name] = f"Error: {e}"
-
-        state["schemas"] = schemas
-    except Exception as e:
-        state["error"] = str(e)
-
-    return state
-
-
 def dump_semantic_layer_state(semantic: Any) -> dict[str, Any]:
     """Dump semantic layer state for diagnostics.
 

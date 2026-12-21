@@ -33,23 +33,6 @@ def load_performance_data() -> dict:
         return json.load(f)
 
 
-def extract_fixtures_from_test(test_nodeid: str) -> list[str]:
-    """
-    Extract fixture names from test nodeid.
-
-    This is a heuristic - we can't actually know which fixtures a test uses
-    without parsing the test file. But we can identify patterns:
-    - Tests in same file likely share fixtures
-    - Tests with similar names might use same fixtures
-    """
-    # Extract module path from nodeid
-    # Format: tests/module/test_file.py::TestClass::test_method
-    parts = test_nodeid.split("::")
-    if len(parts) >= 2:
-        return [parts[0]]  # Return test file path as "fixture group"
-    return []
-
-
 def analyze_slow_tests(data: dict, threshold: float = 5.0) -> list[dict]:
     """Find tests with duration > threshold."""
     slow_tests = []

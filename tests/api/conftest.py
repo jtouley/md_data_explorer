@@ -8,7 +8,6 @@ import socket
 import threading
 import time
 from collections.abc import Callable, Iterator
-from datetime import UTC, datetime
 from typing import Any
 
 import polars as pl
@@ -63,6 +62,14 @@ def isolated_data_home(tmp_path, monkeypatch):
     except OperationalError:
         create_tables()
     return home
+
+
+@pytest.fixture
+def data_home_storage(isolated_data_home):
+    """The upload store of the test's own data home (the one the API writes to)."""
+    from clinical_analytics.ui.storage.user_datasets import UserDatasetStorage
+
+    return UserDatasetStorage()
 
 
 @pytest.fixture
@@ -150,51 +157,6 @@ def test_db():
 
     # Cleanup
     Base.metadata.drop_all(bind=engine)
-
-
-@pytest.fixture
-def uploaded_test_dataset(tmp_path):
-    """Create real uploaded dataset with DuckDB storage.
-
-    Includes metrics configuration to match production datasets.
-    """
-    from clinical_analytics.ui.storage.user_datasets import UserDatasetStorage
-
-    storage = UserDatasetStorage(upload_dir=tmp_path / "uploads")
-
-    # Create test dataset
-    df = pl.DataFrame(
-        {
-            "patient_id": [f"P{i:03d}" for i in range(100)],
-            "age": [25 + (i % 50) for i in range(100)],
-            "outcome": [i % 2 for i in range(100)],
-        }
-    )
-
-    upload_id = "test_dataset_001"
-    tables = [{"name": "patients", "data": df}]
-
-    storage.save_dataset(
-        upload_id=upload_id,
-        tables=tables,
-        metadata={
-            "dataset_name": "Test Dataset",
-            "upload_timestamp": datetime.now(UTC).isoformat(),
-        },
-        config_overrides={
-            "metrics": {
-                "patient_count": {
-                    "expression": "count()",
-                    "type": "count",
-                    "label": "Patient Count",
-                    "description": "Total number of patients",
-                }
-            }
-        },
-        dataset_version="v1",
-    )
-
-    return upload_id, storage
 
 
 @pytest.fixture

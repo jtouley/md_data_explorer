@@ -1034,23 +1034,3 @@ class UploadedDatasetFactory:
             UploadedDataset instance
         """
         return UploadedDataset(upload_id=upload_id)
-
-    @staticmethod
-    def register_all_uploads() -> dict[str, UploadedDataset]:
-        """
-        Create dataset instances for all uploads.
-
-        Returns:
-            Dictionary mapping upload_id to dataset instances
-        """
-        uploads = UploadedDatasetFactory.list_available_uploads()
-        datasets = {}
-
-        for upload in uploads:
-            upload_id = upload["upload_id"]
-            try:
-                datasets[upload_id] = UploadedDataset(upload_id=upload_id)
-            except Exception as e:
-                logger.warning(f"Failed to load upload {upload_id}: {type(e).__name__}")
-
-        return datasets

@@ -21,7 +21,6 @@ from __future__ import annotations
 import re
 from collections.abc import Callable, Iterable
 from collections.abc import Set as AbstractSet
-from dataclasses import dataclass
 from functools import partial
 from typing import Any, Literal, TypeAlias
 
@@ -129,12 +128,6 @@ _SEX_INFLECTIONS = {
 }
 # A word starts with a letter and keeps its digits ("hba1c", "cd4"); a number stands alone.
 _TOKEN = r"__[a-z_]+__|[a-z][a-z0-9]*|\d+(?:\.\d+)?"
-
-
-@dataclass(frozen=True)
-class Token:
-    text: str
-    index: int
 
 
 def _range_markers(match: re.Match[str]) -> str:
