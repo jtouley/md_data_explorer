@@ -70,6 +70,19 @@ def test_openStoreConnection_newStore_writesPinnedStorageVersion(tmp_path: Path)
     assert version == STORE_STORAGE_VERSION
 
 
+def test_openStoreConnection_readOnly_refusesWrites(tmp_path: Path) -> None:
+    # Arrange
+    db_path = _make_store(tmp_path)
+    con = open_store_connection(db_path, read_only=True)
+
+    # Act / Assert
+    try:
+        with pytest.raises(duckdb.InvalidInputException, match="read-only"):
+            con.execute("INSERT INTO ds_patients_v1 VALUES (99)")
+    finally:
+        close_store_connection(db_path, con)
+
+
 def test_openStoreConnection_newStore_recordsEngineSoFirstRestartTakesNoBackup(
     tmp_path: Path, backups_seen_while_verifying: list[list[Path]]
 ) -> None:

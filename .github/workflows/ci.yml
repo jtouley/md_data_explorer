@@ -61,11 +61,13 @@ jobs:
         run: make check-lock-platforms
 
       # Sprawl ratchet (scripts/check_sprawl.py): new test-to-test imports, duplicate fixture names,
-      # dead code (vulture) and dead fixtures fail; so does a fixed finding still in .sprawl-baseline.json.
+      # dead code (vulture) and dead fixtures fail; so does a fixed finding still in .sprawl-baseline.json,
+      # a test collection error, and a settings change not yet recorded with make check-sprawl-accept-new.
       - name: Sprawl ratchet
         run: make check-sprawl-ci
 
-      # Copy-pasted code not listed in .jscpd-baseline.json (jscpd, .jscpd.json). Old clones pass.
+      # Copy-pasted code not listed in .jscpd-baseline.json (jscpd, .jscpd.json). Old clones pass;
+      # a fixed clone still listed fails (scripts/check_jscpd_baseline.py).
       - name: No new copy-pasted code
         run: make check-clones
 

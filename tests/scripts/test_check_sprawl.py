@@ -43,11 +43,26 @@ def _main(monkeypatch: pytest.MonkeyPatch, *args: str) -> int:
         ("from test_b import helper", {"tests/test_a.py -> test_b"}),
         ("from tests.helpers import helper", set()),
         ("from tests.test_b_helpers import x", {"tests/test_a.py -> test_b_helpers"}),
+        ("from tests.helpers import test_frame", set()),
+        ("from clinical_analytics.api.health import test_connection", set()),
+        ("from tests.test_missing import x", set()),
     ],
-    ids=["from_module", "from_package", "plain_import", "sys_path_import", "helper_module", "test_prefixed_helper"],
+    ids=[
+        "from_module",
+        "from_package",
+        "plain_import",
+        "sys_path_import",
+        "helper_module",
+        "test_prefixed_helper",
+        "test_named_helper_function",
+        "test_named_src_function",
+        "no_such_test_module",
+    ],
 )
 def test_check_test_imports_importForms_findsOnlyTestModules(repo: Path, line: str, expected: set[str]) -> None:
-    # Arrange
+    # Arrange: only names that resolve to a real tests/**/test_*.py file count
+    for rel in ("tests/test_b.py", "tests/test_b_helpers.py", "tests/helpers.py"):
+        _write(repo, rel, "x = 1\n")
     _write(repo, "tests/test_a.py", f"{line}\n")
 
     # Act
@@ -57,12 +72,51 @@ def test_check_test_imports_importForms_findsOnlyTestModules(repo: Path, line: s
     assert found == expected
 
 
-def test_check_test_imports_helperModuleImportingTests_notCounted(repo: Path) -> None:
-    # Arrange: only test_*.py importers count; a helper module may import a test module's data
+def test_check_test_imports_helperModuleImportingTests_counted(repo: Path) -> None:
+    # Arrange: a helper module that imports a test module couples them just as a test module would
+    _write(repo, "tests/test_b.py", "x = 1\n")
     _write(repo, "tests/helpers.py", "from tests.test_b import x\n")
 
     # Act / Assert
-    assert sprawl.check_test_imports(repo / "tests") == set()
+    assert sprawl.check_test_imports(repo / "tests") == {"tests/helpers.py -> test_b"}
+
+
+@pytest.mark.parametrize(
+    ("line", "expected"),
+    [
+        ("from . import test_b", {"tests/pkg/test_a.py -> test_b"}),
+        ("from .test_b import x", {"tests/pkg/test_a.py -> test_b"}),
+        ("from ..test_c import x", {"tests/pkg/test_a.py -> test_c"}),
+        ("from .helpers import test_frame", set()),
+        ("import importlib\nimportlib.import_module('tests.pkg.test_b')", {"tests/pkg/test_a.py -> test_b"}),
+        ("from importlib import import_module\nimport_module('tests.test_c')", {"tests/pkg/test_a.py -> test_c"}),
+        ("import importlib\nimportlib.import_module('tests.pkg.helpers')", set()),
+        ("import importlib\nimportlib.import_module(name)", set()),
+    ],
+    ids=[
+        "relative_package",
+        "relative_module",
+        "relative_parent",
+        "relative_helper_function",
+        "importlib_module",
+        "import_module_bare",
+        "importlib_helper",
+        "importlib_dynamic_name",
+    ],
+)
+def test_check_test_imports_relativeAndImportlib_resolveToTestModules(
+    repo: Path, line: str, expected: set[str]
+) -> None:
+    # Arrange
+    for rel in ("tests/pkg/test_b.py", "tests/test_c.py", "tests/pkg/helpers.py"):
+        _write(repo, rel, "x = 1\n")
+    _write(repo, "tests/pkg/test_a.py", f"{line}\n")
+
+    # Act
+    found = sprawl.check_test_imports(repo / "tests")
+
+    # Assert
+    assert found == expected
 
 
 def test_check_fixture_dupes_sameNameInTwoFiles_listsBothDefinitions(repo: Path) -> None:
@@ -93,6 +147,7 @@ def test_check_fixture_dupes_calledDecoratorAndOneFile_notADuplicate(repo: Path)
 
 def test_main_newFinding_failsAndNamesIt(repo: Path, monkeypatch: pytest.MonkeyPatch, capsys) -> None:
     # Arrange
+    _write(repo, "tests/test_b.py", "x = 1\n")
     _write(repo, "tests/test_a.py", "x = 1\n")
     assert _main(monkeypatch, "--update") == 0
     _write(repo, "tests/test_a.py", "from tests.test_b import x\n")
@@ -107,8 +162,9 @@ def test_main_newFinding_failsAndNamesIt(repo: Path, monkeypatch: pytest.MonkeyP
 
 def test_main_fixedFindingStillInBaseline_failsUntilUpdated(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     # Arrange
+    _write(repo, "tests/test_b.py", "x = 1\n")
     _write(repo, "tests/test_a.py", "from tests.test_b import x\n")
-    assert _main(monkeypatch, "--update") == 0
+    assert _main(monkeypatch, "--accept-new") == 0
     _write(repo, "tests/test_a.py", "x = 1\n")
 
     # Act
@@ -140,11 +196,13 @@ def test_main_anyChange_passesOnlyWhenTreeMatchesBaseline(
     (root / "tests").mkdir()
     (root / "pyproject.toml").write_text('[tool.check_sprawl]\nchecks = ["test-imports"]\n')
     test_file = root / "tests" / "test_a.py"
+    for name in ("test_b", "test_c", "test_d"):
+        (root / "tests" / f"{name}.py").write_text("x = 1\n")
     with pytest.MonkeyPatch.context() as mp:
         mp.setattr(sprawl, "ROOT", root)
         mp.chdir(root)
         test_file.write_text("".join(f"from tests.{m} import x\n" for m in sorted(before)) or "x = 1\n")
-        _main(mp, "--update")
+        _main(mp, "--accept-new")
         test_file.write_text("".join(f"from tests.{m} import x\n" for m in sorted(after)) or "x = 1\n")
 
         # Act
@@ -175,3 +233,129 @@ def test_check_dead_code_kindsSetting_countsOnlyThoseKinds(repo: Path, kinds: li
 
     # Assert
     assert found == expected
+
+
+def test_main_updateWithNewFinding_doesNotAddIt(repo: Path, monkeypatch: pytest.MonkeyPatch, capsys) -> None:
+    # Arrange
+    _write(repo, "tests/test_b.py", "x = 1\n")
+    _write(repo, "tests/test_a.py", "from tests.test_b import x\n")
+
+    # Act
+    _main(monkeypatch, "--update")
+    out = capsys.readouterr().out
+    code = _main(monkeypatch)
+
+    # Assert: --update only ever drops keys, so the new finding still fails
+    assert json.loads((repo / ".sprawl-baseline.json").read_text())["test-imports"] == []
+    assert "NOT added" in out
+    assert code == 1
+
+
+def test_main_acceptNew_addsKeyLoudly(repo: Path, monkeypatch: pytest.MonkeyPatch, capsys) -> None:
+    # Arrange
+    _write(repo, "tests/test_b.py", "x = 1\n")
+    _write(repo, "tests/test_a.py", "from tests.test_b import x\n")
+
+    # Act
+    _main(monkeypatch, "--accept-new")
+    out = capsys.readouterr().out
+    code = _main(monkeypatch)
+
+    # Assert
+    baseline = json.loads((repo / ".sprawl-baseline.json").read_text())
+    assert baseline["test-imports"] == ["tests/test_a.py -> test_b"]
+    assert "+ tests/test_a.py -> test_b   <-- NEW DEBT ACCEPTED" in out
+    assert code == 0
+
+
+def test_main_settingsChanged_failsUntilAcceptNew(repo: Path, monkeypatch: pytest.MonkeyPatch, capsys) -> None:
+    # Arrange: record the digest, then loosen a setting
+    assert _main(monkeypatch, "--update") == 0
+    assert sprawl.SETTINGS_KEY in json.loads((repo / ".sprawl-baseline.json").read_text())
+    (repo / "pyproject.toml").write_text('[tool.check_sprawl]\nchecks = ["fixture-dupes"]\n')
+
+    # Act
+    changed = _main(monkeypatch)
+    _main(monkeypatch, "--update")
+    after_update = _main(monkeypatch)
+    _main(monkeypatch, "--accept-new")
+    after_accept = _main(monkeypatch)
+
+    # Assert: --update does not record a new digest; only --accept-new does
+    assert changed == 1
+    assert after_update == 1
+    assert after_accept == 0
+    assert "settings" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("config", [".jscpd.json", "[tool.vulture]"], ids=["jscpd", "vulture"])
+def test_settings_digest_otherConfigChanged_differs(repo: Path, config: str) -> None:
+    # Arrange
+    before = sprawl.settings_digest()
+
+    # Act
+    if config == ".jscpd.json":
+        (repo / ".jscpd.json").write_text('{"threshold": 50}\n')
+    else:
+        (repo / "pyproject.toml").write_text(
+            (repo / "pyproject.toml").read_text() + "\n[tool.vulture]\nmin_confidence = 100\n"
+        )
+
+    # Assert
+    assert sprawl.settings_digest() != before
+
+
+def test_main_unknownCheckName_exitsWithMessage(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # Arrange: a typo must not silently switch a check off
+    (repo / "pyproject.toml").write_text('[tool.check_sprawl]\nchecks = ["test-imports", "dead-cod"]\n')
+
+    # Act / Assert
+    with pytest.raises(SystemExit, match="unknown name"):
+        _main(monkeypatch)
+
+
+def test_check_dead_fixtures_collectionError_fails(repo: Path) -> None:
+    # Arrange: the fixture is used, but its only user cannot import; pytest-deadfixtures still exits 0 or 11
+    _write(repo, "tests/conftest.py", FIXTURE.format(name="used"))
+    _write(repo, "tests/test_a.py", "import no_such_module_xyz\n\n\ndef test_a(used):\n    assert used\n")
+
+    # Act / Assert
+    with pytest.raises(SystemExit, match="dead-fixtures failed"):
+        sprawl.check_dead_fixtures(repo / "tests")
+
+
+def test_check_dead_fixtures_cleanTree_listsOnlyUnusedFixtures(repo: Path) -> None:
+    # Arrange
+    _write(repo, "tests/conftest.py", FIXTURE.format(name="used") + FIXTURE.format(name="unused"))
+    _write(repo, "tests/test_a.py", "def test_a(used):\n    assert used\n")
+
+    # Act
+    found = sprawl.check_dead_fixtures(repo / "tests")
+
+    # Assert
+    assert found == {"tests/conftest.py::unused"}
+
+
+def test_check_dead_code_repeatedUnreachable_keysNumbered(repo: Path) -> None:
+    # Arrange: two identical findings in one file must be two baseline keys, not one
+    body = "def f():\n    return 1\n    print(1)\n\n\ndef g():\n    return 2\n    print(2)\n"
+    _write(repo, "src/m.py", f"{body}\n\nf()\ng()\n")
+    (repo / "pyproject.toml").write_text(
+        '[tool.check_sprawl]\ndead_code_kinds = ["unreachable code"]\n\n[tool.vulture]\npaths = ["src"]\n'
+    )
+
+    # Act
+    found = sprawl.check_dead_code(repo / "tests")
+
+    # Assert
+    assert found == {"src/m.py: unreachable code after 'return'", "src/m.py: unreachable code after 'return' #2"}
+
+
+@given(keys=st.lists(st.sampled_from(["a", "b"]), max_size=6))
+def test_numbered_anyKeys_oneDistinctKeyPerOccurrence(keys: list[str]) -> None:
+    # Act
+    out = sprawl.numbered(keys)
+
+    # Assert
+    assert len(out) == len(keys)
+    assert {k.split(" #")[0] for k in out} == set(keys)

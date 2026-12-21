@@ -111,7 +111,8 @@ ignore = []
 
 [tool.check_sprawl]
 # scripts/check_sprawl.py: test and code sprawl is a ratchet. What exists is listed in
-# .sprawl-baseline.json; anything new fails (make check-sprawl, make check-sprawl-ci).
+# .sprawl-baseline.json; anything new fails (make check-sprawl, make check-sprawl-ci). The baseline holds a
+# digest of this table, [tool.vulture] and .jscpd.json: changing them fails until make check-sprawl-accept-new.
 tests = "tests"
 baseline = ".sprawl-baseline.json"
 checks = ["test-imports", "fixture-dupes", "dead-code", "dead-fixtures"]

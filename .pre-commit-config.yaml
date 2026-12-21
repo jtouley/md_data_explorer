@@ -81,15 +81,16 @@ repos:
         pass_filenames: true
         always_run: false
 
-      # Sprawl ratchet (scripts/check_sprawl.py, `make check-sprawl`): a test module importing another test
-      # module, or a fixture name defined in a second file, fails unless .sprawl-baseline.json lists it.
-      # AST only, about 2 s. Dead code and dead fixtures need vulture and pytest, so they run in CI only
-      # (`make check-sprawl-ci`).
+      # Sprawl ratchet (scripts/check_sprawl.py, `make check-sprawl`): a module under tests/ importing a
+      # test_*.py module, or a fixture name defined in a second file, fails unless .sprawl-baseline.json
+      # lists it; so does a change to [tool.check_sprawl], [tool.vulture] or .jscpd.json until
+      # `make check-sprawl-accept-new` records it. AST only, about 2 s. Dead code and dead fixtures need
+      # vulture and pytest, so they run in CI only (`make check-sprawl-ci`).
       - id: sprawl
         name: No new test-to-test imports or duplicate fixtures (check_sprawl.py)
         entry: uv run python scripts/check_sprawl.py
         language: system
-        files: ^(tests/.*\.py|\.sprawl-baseline\.json|scripts/check_sprawl\.py)$
+        files: ^(tests/.*\.py|\.sprawl-baseline\.json|scripts/check_sprawl\.py|pyproject\.toml|\.jscpd\.json)$
         pass_filenames: false
 
       # Copy-paste detector: fails on a clone of 5+ lines / 40+ tokens that .jscpd-baseline.json does not list

@@ -46,5 +46,6 @@
   "dead-code": [
     "src/clinical_analytics/core/schema_inference.py: unused method 'parse_dictionary_pdf'"
   ],
-  "dead-fixtures": []
+  "dead-fixtures": [],
+  "_settings_sha256": "f349fad25c58cc2738bee252d377e7160c4b7f9c4b2369e1715c2c255619dbb9"
 }

@@ -40,6 +40,10 @@
 - ❌ **FORBIDDEN** to run `uv run pytest` directly
 - ❌ **FORBIDDEN** to commit without running `make check-fast`
 - ✅ **MUST** pass `make done-check` before a PR is handed over for review
+- ✅ **MUST** keep the sprawl ratchet green (`make check-sprawl`, `make check-sprawl-ci`): no module under
+  `tests/` imports a `test_*.py` module, no fixture name is defined twice. After fixing a finding run
+  `make check-sprawl-update` (it only drops keys). `make check-sprawl-accept-new` adds debt or records a
+  settings change and prints `NEW DEBT ACCEPTED` per key; justify each one in the PR
 
 ### Rule 4: Test Isolation Is MANDATORY
 - ✅ **MUST** use AAA pattern (Arrange-Act-Assert) with clear separation
