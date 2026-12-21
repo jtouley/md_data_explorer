@@ -75,6 +75,7 @@ dev = [
     "types-PyYAML>=6.0.0",
     "mutmut>=3.8",  # process_isolation / forkserver_warmup ([tool.mutmut]) are read from 3.8 on
     "hypothesis>=6.100",  # Property tests (make done-check: invariants of each change). MPL-2.0
+    "complexipy==9.0.0",
 ]
 
 [build-system]
@@ -191,3 +192,11 @@ timeout_constant = 60
 process_isolation = "forkserver"
 forkserver_warmup = "none"
 pytest_add_cli_args = ["-m", "not slow and not integration", "-p", "no:randomly", "-q"]
+
+# Cognitive complexity gate (complexipy; the complexipy hook in .pre-commit-config.yaml). No function a change adds
+# may score over the limit, and no function it edits may score higher than at the merge base when it is over the
+# limit. Functions it leaves alone are not scored; a moved file or a renamed function counts as new.
+[tool.complexipy]
+paths = ["."]
+max-complexity-allowed = 15
+exclude = [".venv/**"]
