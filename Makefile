@@ -490,6 +490,9 @@ golden: ensure-venv ## Synthetic golden kit: regenerate in a temp dir, diff agai
 # Evaluation identifiers must not leak into the repo: added lines are hashed against
 # config/eval_token_hashes.txt (scripts/check_eval_tokens.py). Needs the base ref (git fetch origin main).
 EVAL_TOKEN_BASE ?= origin/main
+check-complexity: ensure-venv ## Fail if a function new or worsened since the merge base with origin/main scores over 15 (complexipy) [COMPLEXITY_BASE=...]
+	$(UV) run pre-commit run complexipy --all-files
+
 check-eval-tokens: ensure-venv ## Fail if lines added since origin/main name a protected evaluation token [EVAL_TOKEN_BASE=...]
 	$(PYTHON_RUN) scripts/check_eval_tokens.py --base $(EVAL_TOKEN_BASE)
 
@@ -506,7 +509,7 @@ pr-size: ensure-venv ## Added non-test lines against origin/main: warn above 150
 done-check: ensure-venv ## Definition of done: check-fast, test-fast, mutation-changed, pr-size; prints a summary for the PR body [MUTATION_BASE=...]
 	@$(PYTHON_RUN) scripts/done_check.py --make "$(MAKE)" --base $(MUTATION_BASE)
 
-check-fast: ## Run fast code quality checks (lint, format-check, tracked-data guard, SPDX headers, lock platforms, eval tokens) - no tests
+check-fast: ## Run fast code quality checks (lint, format-check, tracked-data guard, SPDX headers, lock platforms, eval tokens, complexity) - no tests
 	@echo "$(GREEN)Running fast code quality checks...$(NC)"
 	@$(MAKE) lint || exit 1
 	@$(MAKE) format-check || exit 1
@@ -514,6 +517,7 @@ check-fast: ## Run fast code quality checks (lint, format-check, tracked-data gu
 	@$(MAKE) check-spdx || exit 1
 	@$(MAKE) check-lock-platforms || exit 1
 	@$(MAKE) check-eval-tokens || exit 1
+	@$(MAKE) check-complexity || exit 1
 	@echo "$(GREEN)✅ All fast checks passed!$(NC)"
 
 run: run-api ## Start the application (FastAPI backend)
