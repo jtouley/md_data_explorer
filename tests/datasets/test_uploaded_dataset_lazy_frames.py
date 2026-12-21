@@ -219,7 +219,7 @@ class TestGetCohortLazyEvaluation:
         # Assert: canonical alias and original name carry the same values
         assert cohort["outcome"].tolist() == cohort["mortality"].tolist() == [0, 1, 0]
 
-    def test_get_cohort_applies_filters_before_materialization(self, tmp_path, sample_variable_mapping):
+    def test_get_cohort_applies_filters_before_materialization(self, tmp_path, upload_storage, sample_variable_mapping):
         """
         Test that get_cohort() applies filters in Polars LazyFrame before materialization.
 
@@ -228,7 +228,7 @@ class TestGetCohortLazyEvaluation:
         This test verifies lazy compute behavior, not IO-level predicate pushdown.
         """
         # Arrange
-        storage = UserDatasetStorage(upload_dir=tmp_path)
+        storage = upload_storage
         upload_id = "test_cohort_filter"
 
         # Create data with treatment column (use "outcome" to match variable_mapping)
@@ -264,7 +264,7 @@ class TestGetCohortLazyEvaluation:
         # Assert: Verify lazy frame still exists and can be reused
         assert isinstance(dataset.data, pl.LazyFrame), "Should still have LazyFrame for reuse"
 
-    def test_get_cohort_filters_applied_before_materialization(self, tmp_path, sample_variable_mapping):
+    def test_get_cohort_filters_applied_before_materialization(self, tmp_path, upload_storage, sample_variable_mapping):
         """
         Test that filters are applied in Polars LazyFrame before materialization.
 
@@ -273,7 +273,7 @@ class TestGetCohortLazyEvaluation:
         This test verifies lazy compute behavior, not IO-level predicate pushdown.
         """
         # Arrange
-        storage = UserDatasetStorage(upload_dir=tmp_path)
+        storage = upload_storage
         upload_id = "test_predicate_pushdown"
 
         # Create larger dataset (1000 rows, use "outcome" to match variable_mapping)
@@ -314,7 +314,7 @@ class TestGetCohortLazyEvaluation:
         cohort_full = dataset.get_cohort()
         assert len(cohort_full) == 1000, "Unfiltered cohort should have all 1000 rows"
 
-    def test_get_cohort_lazy_plan_contains_filter_node(self, tmp_path, sample_variable_mapping):
+    def test_get_cohort_lazy_plan_contains_filter_node(self, tmp_path, upload_storage, sample_variable_mapping):
         """
         Test that Polars optimized plan contains filter operation when filtering.
 
@@ -325,7 +325,7 @@ class TestGetCohortLazyEvaluation:
         import re
 
         # Arrange
-        storage = UserDatasetStorage(upload_dir=tmp_path)
+        storage = upload_storage
         upload_id = "test_filter_plan"
 
         test_data = pl.DataFrame(
@@ -360,7 +360,7 @@ class TestGetCohortLazyEvaluation:
 class TestLazyFrameMigrationCompleteness:
     """Tests to verify all components handle lazy frames correctly."""
 
-    def test_get_cohort_collects_exactly_once(self, tmp_path, sample_variable_mapping):
+    def test_get_cohort_collects_exactly_once(self, tmp_path, upload_storage, sample_variable_mapping):
         """
         Test that get_cohort() collects LazyFrame exactly once at return boundary.
 
@@ -369,7 +369,7 @@ class TestLazyFrameMigrationCompleteness:
         - self.data remains a LazyFrame (not mutated)
         - Unfiltered cohort still works (proves filter doesn't mutate base data)
         """
-        storage = UserDatasetStorage(upload_dir=tmp_path)
+        storage = upload_storage
         upload_id = "test_single_collect"
 
         test_data = pl.DataFrame(
@@ -407,10 +407,10 @@ class TestLazyFrameMigrationCompleteness:
         cohort_full = dataset.get_cohort()
         assert len(cohort_full) == 100
 
-    def test_unified_cohort_created_from_lazy_tables(self, tmp_path):
+    def test_unified_cohort_created_from_lazy_tables(self, tmp_path, upload_storage):
         """Test that unified cohort creation works with lazy table loading."""
         # Arrange
-        storage = UserDatasetStorage(upload_dir=tmp_path)
+        storage = upload_storage
         upload_id = "test_lazy_multi_table"
 
         # Create tables directory

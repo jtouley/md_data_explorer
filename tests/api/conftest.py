@@ -65,6 +65,14 @@ def isolated_data_home(tmp_path, monkeypatch):
 
 
 @pytest.fixture
+def data_home_storage(isolated_data_home):
+    """The upload store of the test's own data home (the one the API writes to)."""
+    from clinical_analytics.ui.storage.user_datasets import UserDatasetStorage
+
+    return UserDatasetStorage()
+
+
+@pytest.fixture
 def test_client():
     """Plain FastAPI test client with no service mocking.
 

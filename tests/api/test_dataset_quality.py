@@ -31,12 +31,6 @@ def _strip_semantics(data_dir: Path, upload_id: str, version: str) -> None:
     path.write_text(yaml.safe_dump(document))
 
 
-@pytest.fixture
-def data_home_storage(isolated_data_home: Path) -> UserDatasetStorage:
-    """The upload store of the test's own data home (the one the API writes to)."""
-    return UserDatasetStorage()
-
-
 def _upload_cohort(test_client: TestClient) -> dict:
     response = test_client.post(
         "/api/datasets/upload",
