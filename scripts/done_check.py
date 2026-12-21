@@ -29,7 +29,7 @@ KEY_LINE: Final[dict[str, re.Pattern[str]]] = {
     "pr-size": re.compile(r"^pr-size: .*"),
 }
 # The make variable through which each base-relative step takes its base ref.
-BASE_VARS: Final[tuple[str, ...]] = ("MUTATION_BASE", "PR_SIZE_BASE", "EVAL_TOKEN_BASE")
+BASE_VARS: Final[tuple[str, ...]] = ("MUTATION_BASE", "PR_SIZE_BASE", "EVAL_TOKEN_BASE", "COMPLEXITY_BASE")
 SKIP_MARK: Final = "SKIP"
 ANSI_RE: Final = re.compile(r"\x1b\[[0-9;]*m")
 # "make[2]: *** [Makefile:471: check-eval-tokens] Error 1": group 1 is the target that failed. GNU make

@@ -1,4 +1,4 @@
-.PHONY: help check-sprawl check-sprawl-ci check-sprawl-update check-sprawl-accept-new check-clones check-clones-update done-check mutation-changed check-eval-tokens check-eval-token-replay pr-size accept accept-fellow accept-sql-arms accept-load smoke-installed fetch-embedding-model check-data check-spdx check-lock-platforms audit-held-back golden mutation mutation-module mutation-results install install-dev install-pre-commit test test-serial test-unit test-unit-serial test-integration test-integration-serial test-cov test-cov-serial test-cov-term test-cov-term-serial test-cov-check test-cov-diff coverage-baseline coverage-report lint format type-check check check-serial clean run run-api validate ensure-venv diff test-analysis test-analysis-serial test-core test-core-serial test-contracts test-datasets test-datasets-serial test-e2e test-e2e-serial electron-npm-ready test-electron-e2e test-electron-e2e-native test-electron-quality test-loader test-loader-serial test-storage test-storage-serial test-ui test-ui-serial test-fast-serial test-performance test-performance-serial git-log-first git-log-rest git-log-export git-log-latest git-log-recent checkpoint-create checkpoint-resume sync-cursor-skills sync-cursor-skills-force cursor-packaged-skills benchmark-cursor-skills
+.PHONY: help check-sprawl check-sprawl-ci check-sprawl-update check-sprawl-accept-new check-clones check-clones-update done-check mutation-changed check-eval-tokens check-complexity check-eval-token-replay pr-size accept accept-fellow accept-sql-arms accept-load smoke-installed fetch-embedding-model check-data check-spdx check-lock-platforms audit-held-back golden mutation mutation-module mutation-results install install-dev install-pre-commit test test-serial test-unit test-unit-serial test-integration test-integration-serial test-cov test-cov-serial test-cov-term test-cov-term-serial test-cov-check test-cov-diff coverage-baseline coverage-report lint format type-check check check-serial clean run run-api validate ensure-venv diff test-analysis test-analysis-serial test-core test-core-serial test-contracts test-datasets test-datasets-serial test-e2e test-e2e-serial electron-npm-ready test-electron-e2e test-electron-e2e-native test-electron-quality test-loader test-loader-serial test-storage test-storage-serial test-ui test-ui-serial test-fast-serial test-performance test-performance-serial git-log-first git-log-rest git-log-export git-log-latest git-log-recent checkpoint-create checkpoint-resume sync-cursor-skills sync-cursor-skills-force cursor-packaged-skills benchmark-cursor-skills
 
 # Default target
 .DEFAULT_GOAL := help
@@ -490,6 +490,12 @@ golden: ensure-venv ## Synthetic golden kit: regenerate in a temp dir, diff agai
 # Evaluation identifiers must not leak into the repo: added lines are hashed against
 # config/eval_token_hashes.txt (scripts/check_eval_tokens.py). Needs the base ref (git fetch origin main).
 EVAL_TOKEN_BASE ?= origin/main
+# The complexipy hook compares with the merge base of HEAD and COMPLEXITY_BASE (a base with none fails). Passed here
+# so done-check's base reaches it, as it does the other base-relative steps (scripts/done_check.py, BASE_VARS).
+COMPLEXITY_BASE ?= origin/main
+check-complexity: ensure-venv ## Fail if a function new or worsened since the merge base with origin/main scores over 15 (complexipy) [COMPLEXITY_BASE=...]
+	COMPLEXITY_BASE=$(COMPLEXITY_BASE) $(UV) run pre-commit run complexipy --all-files
+
 check-eval-tokens: ensure-venv ## Fail if lines added since origin/main name a protected evaluation token [EVAL_TOKEN_BASE=...]
 	$(PYTHON_RUN) scripts/check_eval_tokens.py --base $(EVAL_TOKEN_BASE)
 
@@ -531,7 +537,7 @@ check-clones: ensure-venv ## Fail on copy-pasted code not in .jscpd-baseline.jso
 check-clones-update: ## Rewrite .jscpd-baseline.json from the current tree (after removing clones)
 	npx -y jscpd@5.4.4 --baseline .jscpd-baseline.json --update-baseline
 
-check-fast: ## Run fast code quality checks (lint, format-check, tracked-data guard, SPDX headers, lock platforms, eval tokens, sprawl) - no tests
+check-fast: ## Run fast code quality checks (lint, format-check, tracked-data guard, SPDX headers, lock platforms, eval tokens, sprawl, complexity) - no tests
 	@echo "$(GREEN)Running fast code quality checks...$(NC)"
 	@$(MAKE) lint || exit 1
 	@$(MAKE) format-check || exit 1
@@ -540,6 +546,7 @@ check-fast: ## Run fast code quality checks (lint, format-check, tracked-data gu
 	@$(MAKE) check-lock-platforms || exit 1
 	@$(MAKE) check-eval-tokens || exit 1
 	@$(MAKE) check-sprawl || exit 1
+	@$(MAKE) check-complexity || exit 1
 	@echo "$(GREEN)✅ All fast checks passed!$(NC)"
 
 run: run-api ## Start the application (FastAPI backend)
