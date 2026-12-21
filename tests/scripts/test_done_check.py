@@ -170,7 +170,7 @@ def test_base_vars_eachIsAMakefileBaseVariable(var: str) -> None:
 
     # Act
     defined = re.search(rf"^{var} \?= origin/main$", makefile, re.M)
-    used = re.search(rf"--base \$\({var}\)", makefile)
+    used = re.search(rf"(?:--base |^\t{var}=)\$\({var}\)", makefile, re.M)
 
     # Assert
     assert defined and used
