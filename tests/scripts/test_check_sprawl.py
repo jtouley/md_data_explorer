@@ -119,6 +119,29 @@ def test_check_test_imports_relativeAndImportlib_resolveToTestModules(
     assert found == expected
 
 
+@pytest.mark.parametrize(
+    ("importer", "expected"),
+    [
+        ("tests/smoke_test_app.py", {"tests/smoke_test_app.py -> test_app"}),
+        ("tests/sub/test_app.py", {"tests/sub/test_app.py -> test_app"}),
+        ("tests/test_app.py", set()),
+    ],
+    ids=["name_ends_like_target", "same_name_other_dir", "only_itself"],
+)
+def test_check_test_imports_nameMatchesOwnModule_onlyItselfIgnored(
+    repo: Path, importer: str, expected: set[str]
+) -> None:
+    # Arrange: `import test_app` names tests/test_app.py; only that file importing itself is not a finding
+    _write(repo, "tests/test_app.py", "x = 1\n")
+    _write(repo, importer, "import test_app\n")
+
+    # Act
+    found = sprawl.check_test_imports(repo / "tests")
+
+    # Assert
+    assert found == expected
+
+
 def test_check_fixture_dupes_sameNameInTwoFiles_listsBothDefinitions(repo: Path) -> None:
     # Arrange
     _write(repo, "tests/conftest.py", FIXTURE.format(name="layer"))
@@ -149,7 +172,7 @@ def test_main_newFinding_failsAndNamesIt(repo: Path, monkeypatch: pytest.MonkeyP
     # Arrange
     _write(repo, "tests/test_b.py", "x = 1\n")
     _write(repo, "tests/test_a.py", "x = 1\n")
-    assert _main(monkeypatch, "--update") == 0
+    assert _main(monkeypatch, "--accept-new") == 0
     _write(repo, "tests/test_a.py", "from tests.test_b import x\n")
 
     # Act
@@ -270,7 +293,7 @@ def test_main_acceptNew_addsKeyLoudly(repo: Path, monkeypatch: pytest.MonkeyPatc
 
 def test_main_settingsChanged_failsUntilAcceptNew(repo: Path, monkeypatch: pytest.MonkeyPatch, capsys) -> None:
     # Arrange: record the digest, then loosen a setting
-    assert _main(monkeypatch, "--update") == 0
+    assert _main(monkeypatch, "--accept-new") == 0
     assert sprawl.SETTINGS_KEY in json.loads((repo / ".sprawl-baseline.json").read_text())
     (repo / "pyproject.toml").write_text('[tool.check_sprawl]\nchecks = ["fixture-dupes"]\n')
 
@@ -286,6 +309,28 @@ def test_main_settingsChanged_failsUntilAcceptNew(repo: Path, monkeypatch: pytes
     assert after_update == 1
     assert after_accept == 0
     assert "settings" in capsys.readouterr().out
+
+
+def test_main_digestMissing_failsUntilAcceptNew(repo: Path, monkeypatch: pytest.MonkeyPatch, capsys) -> None:
+    # Arrange: a baseline without the digest, as if someone deleted it to loosen a setting unnoticed
+    assert _main(monkeypatch, "--accept-new") == 0
+    path = repo / ".sprawl-baseline.json"
+    baseline = json.loads(path.read_text())
+    del baseline[sprawl.SETTINGS_KEY]
+    path.write_text(json.dumps(baseline))
+
+    # Act
+    missing = _main(monkeypatch)
+    _main(monkeypatch, "--update")
+    after_update = _main(monkeypatch)
+    _main(monkeypatch, "--accept-new")
+    after_accept = _main(monkeypatch)
+
+    # Assert: --update never records a digest; only --accept-new does
+    assert missing == 1
+    assert after_update == 1
+    assert after_accept == 0
+    assert "is missing from" in capsys.readouterr().out
 
 
 @pytest.mark.parametrize("config", [".jscpd.json", "[tool.vulture]"], ids=["jscpd", "vulture"])
