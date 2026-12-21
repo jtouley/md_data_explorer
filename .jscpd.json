@@ -1,0 +1,10 @@
+{
+  "path": ["src", "scripts", "tests", "repo_context_mcp"],
+  "format": ["python"],
+  "minTokens": 40,
+  "minLines": 5,
+  "ignore": ["**/.venv/**", "**/__pycache__/**", "**/resources/models/**", "**/mutants/**"],
+  "reporters": ["console"],
+  "output": ".jscpd-report",
+  "gitignore": true
+}

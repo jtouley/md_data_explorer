@@ -7,8 +7,6 @@ import zipfile
 
 import pytest
 
-from clinical_analytics.ui.storage.user_datasets import UserDatasetStorage
-
 
 @pytest.fixture(autouse=True)
 def enable_multi_table(monkeypatch):
@@ -17,12 +15,6 @@ def enable_multi_table(monkeypatch):
 
     # Monkeypatch the MULTI_TABLE_ENABLED constant in the user_datasets module
     monkeypatch.setattr(user_datasets_module, "MULTI_TABLE_ENABLED", True)
-
-
-@pytest.fixture
-def upload_storage(tmp_path):
-    """Create UserDatasetStorage with temp directory."""
-    return UserDatasetStorage(upload_dir=tmp_path)
 
 
 @pytest.mark.slow

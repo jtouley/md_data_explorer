@@ -28,29 +28,6 @@ def mock_ollama_client():
 
 
 @pytest.fixture
-def sample_rag_context():
-    """Factory for RAG context dict with columns, aliases, examples."""
-
-    def _make(
-        columns: list[str] | None = None,
-        aliases: dict[str, str] | None = None,
-        examples: list[str] | None = None,
-    ) -> dict:
-        return {
-            "columns": columns or ["age", "treatment", "viral_load"],
-            "aliases": aliases or {"vl": "viral_load", "tx": "treatment"},
-            "examples": examples
-            or [
-                "What is the average age?",
-                "Compare viral load by treatment",
-                "How many patients have treatment A?",
-            ],
-        }
-
-    return _make
-
-
-@pytest.fixture
 def sample_semantic_layer_metadata():
     """Mock semantic layer with metadata for RAG context."""
     semantic_layer = MagicMock()

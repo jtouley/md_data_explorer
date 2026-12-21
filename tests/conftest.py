@@ -12,7 +12,6 @@ from typing import Any
 
 import polars as pl
 import pytest
-import yaml
 from open_data_contract_standard.model import OpenDataContractStandard
 
 # Runtime data (uploads, DuckDB store, session DB) goes to a throwaway data home, never the
@@ -441,12 +440,6 @@ def project_root():
 
 
 @pytest.fixture(scope="session")
-def test_data_dir(project_root):
-    """Return test data directory."""
-    return project_root / "data" / "raw"
-
-
-@pytest.fixture(scope="session")
 def load_synthetic_dataset(project_root):
     """Factory: load a committed synthetic cohort from tests/fixtures/synthetic by file stem.
 
@@ -463,34 +456,6 @@ def load_synthetic_dataset(project_root):
         return pl.read_csv(path)
 
     return _load
-
-
-@pytest.fixture
-def temp_config_file():
-    """Create a temporary config file for testing."""
-    config_data = {
-        "test_dataset": {
-            "name": "test",
-            "display_name": "Test Dataset",
-            "status": "available",
-            "init_params": {"source_path": "data/raw/test/test.csv"},
-            "column_mapping": {"id": "patient_id", "date": "time_zero", "result": "outcome"},
-            "analysis": {
-                "default_outcome": "outcome",
-                "default_predictors": ["age", "sex"],
-                "categorical_variables": ["sex"],
-            },
-        }
-    }
-
-    with tempfile.NamedTemporaryFile(mode="w", suffix=".yaml", delete=False) as f:
-        yaml.dump(config_data, f)
-        temp_path = Path(f.name)
-
-    yield temp_path
-
-    # Cleanup
-    temp_path.unlink()
 
 
 # ============================================================================
@@ -648,30 +613,6 @@ def large_zip_with_three_tables(large_patients_csv, large_admissions_csv, large_
             "patients.csv": large_patients_csv,
             "admissions.csv": large_admissions_csv,
             "diagnoses.csv": large_diagnoses_csv,
-        }
-    )
-
-
-@pytest.fixture
-def sample_patients_df() -> pl.DataFrame:
-    """Create sample patients Polars DataFrame for testing."""
-    return pl.DataFrame(
-        {
-            "patient_id": ["P001", "P002", "P003"],
-            "age": [45, 62, 38],
-            "sex": ["M", "F", "M"],
-        }
-    )
-
-
-@pytest.fixture
-def sample_admissions_df() -> pl.DataFrame:
-    """Create sample admissions Polars DataFrame for testing."""
-    return pl.DataFrame(
-        {
-            "patient_id": ["P001", "P002"],
-            "admission_date": ["2020-01-01", "2020-02-01"],
-            "discharge_date": ["2020-01-05", "2020-02-10"],
         }
     )
 
@@ -885,103 +826,6 @@ def sample_cohort():
             "treatment": ["A", "A", "B", "B", "A"],
         }
     )
-
-
-@pytest.fixture
-def mock_cohort():
-    """
-    Pandas cohort fixture for Streamlit UI tests.
-
-    Returns Pandas DataFrame with UnifiedCohort schema:
-    - patient_id: String IDs ["P0" - "P19"]
-    - time_zero: Date range
-    - outcome: Binary [0, 1] alternating
-    - outcome_label: ["alive", "dead"] alternating
-    - Predictors: age, score, group
-    """
-    # PANDAS EXCEPTION: Required for legacy cohort format compatibility
-    import pandas as pd
-
-    from clinical_analytics.core.schema import UnifiedCohort
-
-    return pd.DataFrame(
-        {
-            UnifiedCohort.PATIENT_ID: [f"P{i}" for i in range(20)],
-            UnifiedCohort.TIME_ZERO: pd.date_range("2023-01-01", periods=20),
-            UnifiedCohort.OUTCOME: [0, 1] * 10,
-            UnifiedCohort.OUTCOME_LABEL: ["alive", "dead"] * 10,
-            # Predictors
-            "age": [25, 30, 35, 40] * 5,
-            "score": [1.5, 2.5, 3.5, 4.5] * 5,
-            "group": ["A", "B"] * 10,
-        }
-    )
-
-
-@pytest.fixture
-def sample_context():
-    """
-    Direct AnalysisContext fixture for backward compatibility.
-
-    Returns AnalysisContext with DESCRIBE intent and confidence=0.9.
-    This is a simple, ready-to-use fixture.
-    """
-    from clinical_analytics.core.analysis_types import AnalysisContext, AnalysisIntent
-
-    context = AnalysisContext(
-        inferred_intent=AnalysisIntent.DESCRIBE,
-        primary_variable="all",
-    )
-    context.confidence = 0.9
-    return context
-
-
-@pytest.fixture
-def low_confidence_context():
-    """
-    AnalysisContext fixture with low confidence (0.4).
-
-    Returns AnalysisContext configured for low-confidence feedback testing:
-    - inferred_intent: COMPARE_GROUPS
-    - primary_variable: "mortality"
-    - grouping_variable: "treatment_arm"
-    - confidence: 0.4 (below auto-execute threshold)
-    - match_suggestions: Dictionary with collision suggestions
-    """
-    from clinical_analytics.core.analysis_types import AnalysisContext, AnalysisIntent
-
-    context = AnalysisContext(
-        inferred_intent=AnalysisIntent.COMPARE_GROUPS,
-        primary_variable="mortality",
-        grouping_variable="treatment_arm",
-        research_question="compare mortality by treatment",
-        match_suggestions={"mortality": ["mortality", "death", "outcome"]},
-    )
-    context.confidence = 0.4  # Low confidence
-    return context
-
-
-@pytest.fixture
-def high_confidence_context():
-    """
-    AnalysisContext fixture with high confidence (0.9).
-
-    Returns AnalysisContext configured for high-confidence auto-execute testing:
-    - inferred_intent: COMPARE_GROUPS
-    - primary_variable: "mortality"
-    - grouping_variable: "treatment_arm"
-    - confidence: 0.9 (above auto-execute threshold)
-    """
-    from clinical_analytics.core.analysis_types import AnalysisContext, AnalysisIntent
-
-    context = AnalysisContext(
-        inferred_intent=AnalysisIntent.COMPARE_GROUPS,
-        primary_variable="mortality",
-        grouping_variable="treatment_arm",
-        research_question="compare mortality by treatment",
-    )
-    context.confidence = 0.9  # High confidence
-    return context
 
 
 @pytest.fixture
@@ -1642,17 +1486,6 @@ def sample_numeric_df():
 
 
 @pytest.fixture
-def sample_categorical_df():
-    """Create sample Polars DataFrame with categorical columns."""
-    return pl.DataFrame(
-        {
-            "category": ["A", "B", "A", "B", "A", "B", "A", "B"],
-            "status": ["active", "inactive", "active", "inactive", "active", "inactive", "active", "inactive"],
-        }
-    )
-
-
-@pytest.fixture
 def sample_mixed_df():
     """Create sample Polars DataFrame with mixed column types."""
     return pl.DataFrame(
@@ -2229,26 +2062,6 @@ def upload_storage(tmp_path):
 
 
 @pytest.fixture
-def large_test_df(num_records: int = 150) -> pl.DataFrame:
-    """
-    Create large test Polars DataFrame with patient_id and other columns.
-
-    DRY principle: Extract common DataFrame creation pattern used across
-    multiple test files to meet 1KB minimum requirement.
-    """
-    return pl.DataFrame(
-        {
-            "patient_id": [f"P{i:03d}" for i in range(num_records)],
-            "age": [25 + (i % 50) for i in range(num_records)],
-            "sex": ["M" if i % 2 == 0 else "F" for i in range(num_records)],
-            "outcome": [1 if i % 3 == 0 else 0 for i in range(num_records)],
-            "medication": [f"Med{i % 5}" for i in range(num_records)],
-            "dosage": [100 + (i % 200) for i in range(num_records)],
-        }
-    )
-
-
-@pytest.fixture
 def large_test_df_pd(num_records: int = 150):
     """
     Create large test pandas DataFrame with patient_id and other columns.
@@ -2266,23 +2079,6 @@ def large_test_df_pd(num_records: int = 150):
             "outcome": [1 if i % 3 == 0 else 0 for i in range(num_records)],
             "medication": [f"Med{i % 5}" for i in range(num_records)],
             "dosage": [100 + (i % 200) for i in range(num_records)],
-        }
-    )
-
-
-@pytest.fixture
-def sample_patient_medication_df() -> pl.DataFrame:
-    """
-    Create sample patient-medication DataFrame.
-
-    DRY principle: Extract common multi-table test pattern.
-    """
-    return pl.DataFrame(
-        {
-            "patient_id": ["P001", "P002", "P003", "P004", "P005"],
-            "medication": ["Aspirin", "Lisinopril", "Metformin", "Atorvastatin", "Warfarin"],
-            "dosage_mg": [81, 10, 500, 20, 5],
-            "start_date": ["2023-01-01", "2023-01-15", "2023-02-01", "2023-02-15", "2023-03-01"],
         }
     )
 

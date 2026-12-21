@@ -21,12 +21,6 @@ from clinical_analytics.ui.storage.user_datasets import UserDatasetStorage
 
 
 @pytest.fixture
-def upload_storage(tmp_path):
-    """Create UserDatasetStorage with temp directory."""
-    return UserDatasetStorage(upload_dir=tmp_path)
-
-
-@pytest.fixture
 def create_upload(upload_storage, sample_upload_df, sample_upload_metadata):
     """Factory fixture to create test uploads with consistent pattern."""
 

@@ -75,6 +75,8 @@ dev = [
     "types-PyYAML>=6.0.0",
     "mutmut>=3.8",  # process_isolation / forkserver_warmup ([tool.mutmut]) are read from 3.8 on
     "hypothesis>=6.100",  # Property tests (make done-check: invariants of each change). MPL-2.0
+    "vulture==2.16",  # Dead code (make check-sprawl-ci, scripts/check_sprawl.py). MIT
+    "pytest-deadfixtures==4.0.1",  # Fixtures nothing requests (make check-sprawl-ci). MIT
 ]
 
 [build-system]
@@ -106,6 +108,33 @@ ignore = []
 "src/clinical_analytics/ui/**/*.py" = ["E402"]
 "test_*.py" = ["E402"]
 "tests/eval/**/*.py" = ["E402"]  # Eval scripts need sys.path manipulation
+
+[tool.check_sprawl]
+# scripts/check_sprawl.py: test and code sprawl is a ratchet. What exists is listed in
+# .sprawl-baseline.json; anything new fails (make check-sprawl, make check-sprawl-ci).
+tests = "tests"
+baseline = ".sprawl-baseline.json"
+checks = ["test-imports", "fixture-dupes", "dead-code", "dead-fixtures"]
+# Unused variables and attributes are mostly pydantic fields, pytestmark and mock settings: not counted.
+dead_code_kinds = ["unused function", "unused method", "unused class", "unused property", "unused import", "unreachable code"]
+
+[tool.vulture]
+# Dead code (make check-sprawl-ci). Code registered by a decorator is called by name from outside
+# (FastAPI routes, pydantic validators, pytest fixtures, MCP tools, SQLAlchemy events), so those are ignored.
+paths = ["src", "scripts", "tests", "repo_context_mcp"]
+min_confidence = 60
+ignore_decorators = [
+    "@router.get", "@router.post", "@router.put", "@router.patch", "@router.delete",
+    "@app.get", "@app.post", "@app.exception_handler", "@app.middleware",
+    "@model_validator", "@field_validator", "@field_serializer",
+    "@pytest.fixture", "@mcp.tool", "@event.listens_for", "@st.composite", "@given",
+    "@property", "@*.setter", "@ibis.udf.scalar.builtin",
+]
+# Hooks and callbacks that a framework calls by name.
+ignore_names = [
+    "pytest_*", "setUp*", "tearDown*", "test_*", "Test*",
+    "do_GET", "do_POST", "do_HEAD", "log_message", "redirect_request", "visit_*", "model_config",
+]
 
 [tool.mypy]
 python_version = "3.11"

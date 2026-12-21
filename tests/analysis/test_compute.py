@@ -32,7 +32,7 @@ UNTESTABLE_ANOVA = (
 )
 
 # All fixtures moved to conftest.py - use shared fixtures
-# sample_numeric_df, sample_categorical_df, sample_mixed_df
+# sample_numeric_df, sample_mixed_df
 # sample_context_describe, sample_context_compare, sample_context_predictor
 # sample_context_survival, sample_context_relationship, sample_context_count
 

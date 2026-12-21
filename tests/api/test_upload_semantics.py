@@ -261,7 +261,7 @@ def test_upload_codebookCodedIntegerItem_typedCategoricalNationalQuestionDecline
     # Arrange: a synthetic wellbeing survey with its SAS-style codebook
     from clinical_analytics.api import dependencies
     from clinical_analytics.core.query_service import QueryService
-    from tests.contracts.test_semantics_codebooks import CODEBOOK, _survey
+    from tests.contracts.codebooks import CODEBOOK, _survey
 
     body = _post_zip_of(test_client, "wellbeing", _survey(), CODEBOOK)
 

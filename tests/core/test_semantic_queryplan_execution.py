@@ -21,32 +21,6 @@ from clinical_analytics.core.query_plan import FilterSpec, QueryPlan
 
 
 @pytest.fixture
-def sample_query_plan_count():
-    """QueryPlan with COUNT intent."""
-    return QueryPlan(
-        intent="COUNT",
-        metric=None,
-        group_by=None,
-        filters=[],
-        confidence=0.8,
-        explanation="Count all patients",
-    )
-
-
-@pytest.fixture
-def sample_query_plan_describe():
-    """QueryPlan with DESCRIBE intent."""
-    return QueryPlan(
-        intent="DESCRIBE",
-        metric="BMI",
-        group_by=None,
-        filters=[],
-        confidence=0.9,
-        explanation="Describe BMI distribution",
-    )
-
-
-@pytest.fixture
 def sample_cohort_with_categorical():
     """Polars DataFrame with categorical encoding ('1: Yes 2: No')."""
     return pl.DataFrame(
