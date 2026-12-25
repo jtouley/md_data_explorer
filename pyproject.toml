@@ -194,7 +194,7 @@ repo-context-mcp = [
     "mcp>=1.8.0",
 ]
 dev = [
-    "datacontract-cli>=1.2.9,<1.3",
+    "datacontract-cli>=1.2.9,<1.4",
     "mkdocs>=1.6.1",
     "mkdocs-material>=9.7.1",
     "mkdocs-mermaid2-plugin>=1.2.3",
